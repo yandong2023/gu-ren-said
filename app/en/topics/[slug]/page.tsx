@@ -22,15 +22,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const topic = getEnglishTopic(slug);
   if (!topic) return {};
+  const title = slug === "love" ? "Chinese Love Quotes and Poems with Pinyin and English Meaning" : topic.title;
+  const description = slug === "love"
+    ? "Choose a Chinese love poem for a secret crush, a long-distance relationship or a lifelong promise. Read each line in Chinese with pinyin, English and its source."
+    : topic.description;
   const canonical = `/en/topics/${topic.slug}`;
 
   return {
-    title: `${topic.title} | Original Chinese, Pinyin and English Meaning`,
-    description: topic.description,
+    title: slug === "love" ? title : `${title} | Original Chinese, Pinyin and English Meaning`,
+    description,
     alternates: { canonical, languages: { en: canonical, "x-default": canonical } },
     openGraph: {
-      title: topic.title,
-      description: topic.description,
+      title,
+      description,
       type: "article",
       url: `https://gurensaid.com${canonical}`,
       siteName: "Gu Ren Said",
@@ -38,8 +42,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title: topic.title,
-      description: topic.description,
+      title,
+      description,
       images: ["/og-en.svg"]
     }
   };
@@ -68,8 +72,15 @@ export default async function EnglishTopicPage({ params }: PageProps) {
         <header className={styles.pageHero}>
           <div className={styles.breadcrumbs}><a href="/en">Home</a><span>›</span><a href="/en/topics">Themes</a><span>›</span><span>{topic.shortTitle}</span></div>
           <p className={styles.eyebrow}>Source-verified collection</p>
-          <h1 className={styles.pageTitle}>{topic.title}</h1>
-          <p className={styles.pageIntro}>{topic.intro}</p>
+          <h1 className={styles.pageTitle}>{slug === "love" ? "Chinese Love Quotes and Poems" : topic.title}</h1>
+          {slug === "love" ? (
+            <p className={styles.pageIntro}>
+              For a secret crush, <span lang="zh">心悦君兮君不知</span> leaves the feeling unspoken.
+              For a couple living apart, Qin Guan asks why lasting love should depend on seeing each other every day.
+              For a lifelong promise, try <span lang="zh">白头不相离</span>, a wish to grow old together.
+              {" "}<a className={styles.textLink} href="/en/q/i-love-you">Choose a way to say “I love you” →</a>
+            </p>
+          ) : <p className={styles.pageIntro}>{topic.intro}</p>}
           <form className={styles.inlineSearch} action="/en" method="get">
             <input className={styles.inlineInput} name="q" maxLength={120} placeholder={`Describe your own thought about ${topic.shortTitle.toLowerCase()}`} aria-label="Search within a modern meaning" />
             <button className={styles.inlineButton} type="submit">Find a closer match</button>

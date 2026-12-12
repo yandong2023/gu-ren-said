@@ -1,3 +1,4 @@
+import { MISSING_YOU } from "./quote-intent";
 import type { QuoteRecord, SlangMapping } from "./types";
 
 export const EXTRA_QUOTES: QuoteRecord[] = [
@@ -56,7 +57,7 @@ export const EXTRA_QUOTES: QuoteRecord[] = [
     context: "井底点灯深烛伊，共郎长行莫围棋。玲珑骰子安红豆，入骨相思知不知。",
     translation: "写相思入骨，适合表达“我很想你”“我很爱你”。",
     themes: ["爱情", "相思", "深情"],
-    modernMeanings: ["我想你", "我爱你", "入骨相思", "很爱很爱你", "对你念念不忘"],
+    modernMeanings: [...MISSING_YOU, "我爱你", "入骨相思", "很爱很爱你", "对你念念不忘"],
     emotion: "love",
     scene: ["表白", "思念", "爱情", "相思"],
     weight: 117

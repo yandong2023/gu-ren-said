@@ -22,6 +22,12 @@ const LOVE_IDS = [
 ];
 
 const TEST_CASES: TestCase[] = [
+  ...["我好想你", "想你了", "我很想你"].map(query => ({
+    query,
+    description: "想念某人应优先匹配相思",
+    top1AnyTheme: ["相思"],
+    forbiddenTop1Ids: ["zhuo-wenjun-baitou-love"]
+  })),
   {
     query: "你真好看",
     description: "夸人好看应该返回美貌/赞美类结果，不能返回释怀类结果",

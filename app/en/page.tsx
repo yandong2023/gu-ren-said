@@ -5,7 +5,7 @@ import { ENGLISH_TOPICS, getEnglishClassicsByIds } from "@/lib/english-classics-
 import { englishQueryHref } from "@/lib/english-url";
 
 export const metadata: Metadata = {
-  title: "Gu Ren Said | Find Real Chinese Poems and Quotes for What You Mean",
+  title: "Chinese Quote Finder | Find Poems by Meaning and Feeling",
   description: "Describe a feeling or thought in English and find a real, source-verified line from classical Chinese poetry and philosophy, with original Chinese, pinyin, translation, author, and context.",
   keywords: [
     "Chinese poems in English",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     }
   },
   openGraph: {
-    title: "Gu Ren Said — Find the classic Chinese line for what you mean",
+    title: "Chinese Quote Finder | Find Poems by Meaning and Feeling",
     description: "English intent in. A real Chinese classic out—with original text, pinyin, translation, and a verified source.",
     type: "website",
     url: "https://gurensaid.com/en",
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Gu Ren Said — Ancient words, real sources",
+    title: "Chinese Quote Finder | Find Poems by Meaning and Feeling",
     description: "Find a real classical Chinese line for a modern feeling, thought, or situation.",
     images: ["/og-en.svg"]
   }

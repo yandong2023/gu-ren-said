@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { quoteIntent } from "@/lib/quote-intent";
 import { trackEvent } from "@/lib/analytics";
 import { getPrimaryShareHook } from "@/lib/share-hook";
 import type { SearchResult } from "@/lib/types";
@@ -53,7 +54,7 @@ function saveFavorites(items: FavoriteItem[]) {
   window.dispatchEvent(new Event("grs:favorites-updated"));
 }
 
-function LetterLink() {
+function LetterLink({ resultId }: { resultId: string }) {
   const placement = "quote_copy";
   const destination = "pageforus";
   const ref = useRef<HTMLAnchorElement>(null);
@@ -62,18 +63,18 @@ function LetterLink() {
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
         observer.disconnect();
-        trackEvent('product_referral_view', { placement, destination });
+        trackEvent('product_referral_view', { placement, destination, result_id: resultId });
       }
     });
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [placement, destination]);
-  return <p className="share-notice">想把这句诗送给对方？{' '}
-    <a ref={ref} href="https://pageforus.com/digital-love-letter?utm_source=gurensaid&utm_medium=referral&utm_campaign=poem_letter&utm_content=quote_copy"
+  }, [placement, destination, resultId]);
+  return <p className="share-notice">
+    <a ref={ref} href="https://app.pageforus.com/digital-love-letter?entry=digital-love-letter&utm_source=gurensaid&utm_medium=referral&utm_campaign=poem_letter&utm_content=quote_copy#builder"
        target="_blank" rel="noopener noreferrer" style={{textDecoration:'underline'}}
-       onClick={() => trackEvent('product_referral_click', { placement, destination })}>
-      在 Page for Us 写封情书（英文界面）↗
-    </a>，打开编辑器后粘贴诗句。
+       onClick={() => trackEvent('product_referral_click', { placement, destination, result_id: resultId })}>
+      用这句诗写封情书 ↗
+    </a>，在 Page for Us 英文编辑器里粘贴。
   </p>;
 }
 
@@ -97,6 +98,7 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
   const shareUrl = `${SITE_URL}${queryHref(modernText)}?utm_source=share&utm_medium=link&utm_campaign=quote_card`;
   const analyticsContext = {
     result_id: result.id,
+    intent: quoteIntent(modernText),
     query_length: modernText.length
   };
   const shareText = [
@@ -145,22 +147,18 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
 
   async function copyFormatted(text: string, successText: string, copyType: "quote" | "quote_source" | "explanation") {
     const ok = await copyToClipboard(text);
-    setCopied(ok);
     setNotice(ok ? successText : "当前浏览器不允许自动复制，可以手动长按卡片保存或复制页面文字。");
-    if (ok && copyType !== "explanation") setLetterQuote(result.quote);
-    if (ok) trackEvent("result_copy", { ...analyticsContext, copy_type: copyType });
-    window.setTimeout(() => setCopied(false), 1500);
+    setLetterQuote(ok && copyType !== "explanation" ? result.quote : null);
+    trackEvent(ok ? "result_copy" : "result_copy_error", { ...analyticsContext, copy_type: copyType });
     return ok;
   }
 
-  async function copyText(showNotice = true) {
+  async function copyText() {
     const ok = await copyToClipboard(shareText);
     setCopied(ok);
-    if (showNotice) {
-      setNotice(ok ? "分享文案已复制，可以直接粘贴到微信、朋友圈或小红书。" : "当前浏览器不允许自动复制，可以手动长按卡片保存或复制页面文字。");
-      if (ok) setLetterQuote(result.quote);
-      if (ok) trackEvent("share_text_copy", analyticsContext);
-    }
+    setNotice(ok ? "分享文案已复制，可以直接粘贴到微信、朋友圈或小红书。" : "当前浏览器不允许自动复制，可以手动长按卡片保存或复制页面文字。");
+    setLetterQuote(ok ? result.quote : null);
+    trackEvent(ok ? "share_text_copy" : "share_text_copy_error", analyticsContext);
     window.setTimeout(() => setCopied(false), 1500);
     return ok;
   }
@@ -191,6 +189,7 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
 
     const ok = await copyToClipboard(`${text}\n\n${shareUrl}`);
     setNotice(ok ? "分享链接已复制，可以发给微信好友、朋友圈或小红书。" : "当前浏览器不允许自动复制，可以手动复制页面链接。 ");
+    setLetterQuote(null);
     if (ok) trackEvent("share_link", { ...analyticsContext, share_method: "copy" });
     setLinkSharing(false);
   }
@@ -274,18 +273,10 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
       const dataUrl = await createCardImage();
       if (!dataUrl) return;
       setPreviewUrl(dataUrl);
-      const copiedOk = await copyText(false);
-      setNotice(copiedOk
-        ? "分享图已生成，文案也已复制。微信里请长按下方图片保存，再发给朋友或朋友圈。"
-        : "分享图已生成。微信里请长按下方图片保存，再发给朋友或朋友圈。"
-      );
-      trackEvent("share_image_generate", { ...analyticsContext, copy_succeeded: copiedOk });
+      setNotice("配图已生成。长按图片保存，或点下载图片。");
+      trackEvent("share_image_generate", analyticsContext);
     } catch {
-      const copiedOk = await copyText(false);
-      setNotice(copiedOk
-        ? "生成图片失败，但文案已复制。可以先把文案发到微信或小红书。"
-        : "生成图片失败。可以尝试刷新页面，或换 Safari/Chrome 打开后再试。"
-      );
+      setNotice("生成图片失败。请重试，或复制文案分享。");
       trackEvent("share_image_error", analyticsContext);
     } finally {
       setSharing(false);
@@ -298,9 +289,8 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
     setNotice(null);
 
     try {
-      const dataUrl = await createCardImage();
+      const dataUrl = previewUrl ?? await createCardImage();
       if (!dataUrl) return;
-      setPreviewUrl(dataUrl);
 
       const link = document.createElement("a");
       link.download = `古文反查-${result.author}.png`;
@@ -341,34 +331,31 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
           <div className="match-reason"><strong>为什么匹配</strong><span>{whyText}</span></div>
 
           <div className="card-actions">
-            <button className="secondary-btn" type="button" onClick={prepareShareImage} disabled={sharing}>{sharing ? "生成中…" : "生成分享图"}</button>
-            <button className="ghost-btn" type="button" onClick={shareLink} disabled={linkSharing}>{linkSharing ? "分享中…" : "分享链接"}</button>
-            <button className="ghost-btn" type="button" onClick={() => copyText()}>{copied ? "已复制" : "复制分享文案"}</button>
-            <button className="ghost-btn" type="button" onClick={toggleFavorite}>{favorited ? "已收藏" : "收藏本句"}</button>
-            <button className="ghost-btn" type="button" onClick={downloadCard} disabled={downloading}>{downloading ? "生成中…" : "下载图片"}</button>
+            <button className="secondary-btn" type="button" onClick={() => copyFormatted(result.quote, "原句已复制。", "quote")}>复制原句</button>
+            <button className="ghost-btn" type="button" onClick={prepareShareImage} disabled={sharing}>{sharing ? "生成中…" : "生成朋友圈配图"}</button>
           </div>
-
-          <div className="copy-row" aria-label="复制常用格式">
-            <button type="button" onClick={() => copyFormatted(result.quote, "原句已复制。", "quote")}>复制原句</button>
-            <button type="button" onClick={() => copyFormatted(`${result.quote}${sourceText}`, "原句和出处已复制。", "quote_source")}>复制原句+出处</button>
+          {notice && <div className="share-notice" role="status">{notice}</div>}
+          {letterQuote === result.quote && ["love", "beauty", "missing"].includes(analyticsContext.intent) &&
+            <LetterLink resultId={result.id} />}
+          {previewUrl && (
+            <div className="share-preview">
+              <img src={previewUrl} alt="可保存的分享卡片" />
+              <button className="secondary-btn" type="button" onClick={downloadCard} disabled={downloading}>{downloading ? "下载中…" : "下载图片"}</button>
+            </div>
+          )}
+          <div className="copy-row" aria-label="更多分享方式">
+            <button type="button" onClick={() => copyFormatted(result.quote + sourceText, "原句和出处已复制。", "quote_source")}>复制原句+出处</button>
             <button type="button" onClick={() => copyFormatted(explainText, "解释已复制。", "explanation")}>复制解释</button>
+            <button type="button" onClick={copyText}>{copied ? "文案已复制" : "复制分享文案"}</button>
+            <button type="button" onClick={shareLink} disabled={linkSharing}>{linkSharing ? "分享中…" : "分享链接"}</button>
+            <button type="button" onClick={toggleFavorite}>{favorited ? "已收藏" : "收藏本句"}</button>
           </div>
-
-          {letterQuote === result.quote && /^(你真好看|我爱你|我想你了|我喜欢你|想你|我好想你|表白|思念)$/.test(modernText.trim()) && <LetterLink />}
           <div className="feedback-row" aria-label="结果反馈">
             <span>结果反馈：</span>
             <button type="button" disabled={feedbacking} onClick={() => sendFeedback("not_accurate")}>不够贴切</button>
             <button type="button" disabled={feedbacking} onClick={() => sendFeedback("wrong_source")}>出处有误</button>
             <button type="button" disabled={feedbacking} onClick={() => sendFeedback("better_quote")}>我有更好的句子</button>
           </div>
-
-          {notice ? <div className="share-notice">{notice}</div> : null}
-          {previewUrl ? (
-            <div className="share-preview">
-              <img src={previewUrl} alt="可保存的分享卡片" />
-              <span>微信/朋友圈：长按图片保存后转发；小红书：保存图片后上传，文案和链接可直接粘贴。</span>
-            </div>
-          ) : null}
 
           {result.context ? (
             <details className="source-detail">

@@ -31,8 +31,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const results = searchEnglishClassics(query, 1);
   const top = results[0];
   const shouldIndex = shouldIndexEnglishQuery(query) && Boolean(top);
-  const title = `A Classical Chinese Line for “${displayQuery}” | Gu Ren Said`;
-  const description = top
+  const title = query === "i love you" ? "How to Say I Love You in Chinese Poetry | Gu Ren Said" : `A Classical Chinese Line for “${displayQuery}” | Gu Ren Said`;
+  const description = query === "i love you"
+    ? "Compare 我爱你 with classical Chinese lines for a first confession, lasting love and missing someone. Includes pinyin, English meanings and poem sources."
+    : top
     ? `For “${displayQuery}”: ${top.chinese.quote} — ${top.literalTranslation} Source: ${top.authorEn}, ${top.titleEn}.`
     : `Search verified classical Chinese poetry and philosophy for a line that expresses “${displayQuery}”.`;
 
@@ -94,8 +96,13 @@ export default async function EnglishQueryPage({ params }: PageProps) {
         <header className={styles.pageHero}>
           <div className={styles.breadcrumbs}><a href="/en">Home</a><span>›</span><span>Search result</span></div>
           <p className={styles.eyebrow}>English intent · Chinese classic</p>
-          <h1 className={styles.pageTitle}>A classical Chinese line for “{displayQuery}”</h1>
-          <p className={styles.pageIntro}>{results.length > 0 ? "These matches come from a curated corpus of real Chinese poetry and philosophy. The source line is fixed; the English wording is provided to make its meaning accessible." : "We could not find a close enough verified match for this wording. Try a shorter description focused on one feeling or situation."}</p>
+          <h1 className={styles.pageTitle}>{query === "i love you" ? "How to say “I love you” in Chinese poetry" : `A classical Chinese line for “${displayQuery}”`}</h1>
+          <p className={styles.pageIntro}>{query === "i love you" ? <>
+            In everyday Mandarin, <span lang="zh">我爱你</span> (wǒ ài nǐ) means “I love you.”
+            For a first confession, <span lang="zh">心悦君兮君不知</span> says “I adore you, yet you have no idea.”
+            If you already know the feeling is mutual, <span lang="zh">只愿君心似我心</span> expresses a hope that your hearts stay alike.
+            {" "}<a className={styles.textLink} href="/en/topics/love">Explore more Chinese love poems →</a>
+          </> : results.length > 0 ? "These matches come from a curated corpus of real Chinese poetry and philosophy. The source line is fixed; the English wording is provided to make its meaning accessible." : "We could not find a close enough verified match for this wording. Try a shorter description focused on one feeling or situation."}</p>
           <form className={styles.inlineSearch} action="/en" method="get">
             <input className={styles.inlineInput} name="q" defaultValue={displayQuery} maxLength={120} aria-label="Search again" />
             <button className={styles.inlineButton} type="submit">Search again</button>

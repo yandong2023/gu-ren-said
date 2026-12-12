@@ -63,8 +63,8 @@ export default function EnglishSearchExperience({ featured, topics }: Props) {
         <section className={styles.hero}>
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>Ancient words · real sources</p>
-            <h1 className={styles.heroTitle}>Find the classic Chinese line for <span className={styles.heroAccent}>what you mean.</span></h1>
-            <p className={styles.heroText}>Describe a feeling, thought, or situation in English. We will match it to a real line from Chinese poetry and philosophy—with the original Chinese, pinyin, a clear English reading, author, work, and source.</p>
+            <h1 className={styles.heroTitle}>Chinese <span className={styles.heroAccent}>Quote Finder</span></h1>
+            <p className={styles.heroText}>Describe a feeling in English to find a line from Chinese poetry or philosophy. Read the original, follow the pinyin, and check the English meaning and source.</p>
 
             <form className={styles.searchPanel} id="search" onSubmit={submit}>
               <textarea
@@ -86,6 +86,10 @@ export default function EnglishSearchExperience({ featured, topics }: Props) {
               {EXAMPLES.map((example) => (
                 <button className={styles.exampleButton} type="button" key={example} onClick={() => chooseExample(example)}>{example}</button>
               ))}
+            </div>
+            <div className={styles.queryChips}>
+              <a className={styles.queryChip} href="/en/topics/love">Chinese love poems and quotes →</a>
+              <a className={styles.queryChip} href="/en/q/i-love-you">“I love you” in Chinese poetry →</a>
             </div>
           </div>
 

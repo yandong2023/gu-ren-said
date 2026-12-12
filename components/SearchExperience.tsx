@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import QuoteCard from "@/components/QuoteCard";
-import { trackEvent, trackVirtualPageView } from "@/lib/analytics";
+import { quoteIntent } from "@/lib/quote-intent";
+import { trackEvent } from "@/lib/analytics";
 import type { SearchResult } from "@/lib/types";
 
 type HotItem = {
@@ -26,12 +27,13 @@ type SearchPayload = {
   href?: string;
   durationMs?: number;
   message?: string;
+  suggestions?: string[];
   enhancer?: {
     deepseek?: boolean;
   };
 };
 
-type SearchEntry = "form" | "example" | "history";
+type SearchEntry = "typed" | "default" | "example" | "history" | "retry";
 
 type HistoryItem = {
   query: string;
@@ -128,7 +130,10 @@ function buildHistoryItem(query: string, result?: SearchResult): HistoryItem {
 
 export default function SearchExperience() {
   const router = useRouter();
-  const [query, setQuery] = useState("你真好看");
+  const [query, setQuery] = useState("");
+  const [emptyHint, setEmptyHint] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [hotItems, setHotItems] = useState<HotItem[]>([]);
   const [hotLabel, setHotLabel] = useState("今日热门反查");
@@ -143,7 +148,7 @@ export default function SearchExperience() {
 
   const hasResults = results.length > 0;
   const visibleResults = useMemo(() => (hasResults ? results : [PREVIEW]), [hasResults, results]);
-  const visibleQuery = hasResults ? query : (PREVIEW.modernMeanings[0] ?? "你真好看");
+  const visibleQuery = hasResults ? submittedQuery : (PREVIEW.modernMeanings[0] ?? "你真好看");
 
   function refreshLocalPanels() {
     setHistoryItems(readList<HistoryItem>(HISTORY_KEY).slice(0, 8));
@@ -191,7 +196,7 @@ export default function SearchExperience() {
     trackEvent("favorites_clear");
   }
 
-  async function runSearch(nextQuery = query, entry: SearchEntry = "form") {
+  async function runSearch(nextQuery = query, entry: SearchEntry = "typed") {
     const value = nextQuery.trim().replace(/\s+/g, " ");
     if (!value) return;
 
@@ -209,11 +214,19 @@ export default function SearchExperience() {
     searchRequestIdRef.current = requestId;
 
     const startedAt = performance.now();
-    setQuery(value);
+    if (entry === "typed") setQuery(value);
     setLoading(true);
     setError(null);
     setSearched(true);
-    trackEvent("search_submit", { entry, query_length: value.length });
+    const searchContext = {
+      entry,
+      query_length: value.length,
+      example_index: EXAMPLES.indexOf(value),
+      intent: quoteIntent(value)
+    };
+    trackEvent("search_submit", searchContext);
+    // The entry breakdown remains queryable even without GA4 custom dimensions.
+    trackEvent(`search_entry_${entry}`, searchContext);
 
     try {
       const response = await fetch("/api/search", {
@@ -229,25 +242,26 @@ export default function SearchExperience() {
       const nextResults = payload.results ?? [];
       const href = payload.href || queryHref(value);
       const durationMs = Math.round(payload.durationMs ?? performance.now() - startedAt);
+      setSubmittedQuery(value);
       setResults(nextResults);
       recordHistory(value, nextResults[0]);
 
       if (nextResults.length > 0) {
         trackEvent("search_success", {
-          entry,
+          ...searchContext,
+          top_result_id: nextResults[0].id,
           result_count: nextResults.length,
-          query_length: value.length,
           duration_ms: durationMs,
           ai_enhanced: Boolean(payload.enhancer?.deepseek)
         });
-        trackVirtualPageView(href);
         router.push(href);
         return;
       }
 
+      setEmptyHint(payload.message || "没找到贴切的原句。试着只写一种感受，或选一句接近的说法再查。");
+      setSuggestions(payload.suggestions?.length ? payload.suggestions : ["我想你", "不要放弃", "想家了"].filter(item => item !== value));
       trackEvent("search_empty", {
-        entry,
-        query_length: value.length,
+        ...searchContext,
         duration_ms: durationMs
       });
       window.setTimeout(() => {
@@ -259,8 +273,7 @@ export default function SearchExperience() {
       const message = err instanceof Error ? err.message : "搜索失败";
       setError(message);
       trackEvent("search_error", {
-        entry,
-        query_length: value.length,
+        ...searchContext,
         duration_ms: Math.round(performance.now() - startedAt)
       });
     } finally {
@@ -270,11 +283,11 @@ export default function SearchExperience() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runSearch(query, "form");
+    if (query.trim()) void runSearch(query, "typed");
+    else void runSearch(EXAMPLES[0], "default");
   }
 
   function pickExample(example: string) {
-    setQuery(example);
     void runSearch(example, "example");
   }
 
@@ -299,7 +312,7 @@ export default function SearchExperience() {
             <textarea value={query} maxLength={60} onChange={(event) => setQuery(event.target.value)} placeholder="比如：你真好看 / 我爱你 / 我 emo 了 / 太卷了想躺平" aria-label="输入现代话或网络热梗" />
             <div className="search-actions">
               <span className="hint">每句都带作者、篇名和原文，方便核对、学习和分享。</span>
-              <button className="primary-btn" type="submit" disabled={loading}>{loading ? "反查中…" : "反查古文"}</button>
+              <button className="primary-btn" type="submit" disabled={loading}>{loading ? "反查中…" : query.trim() ? "反查古文" : "试试「你真好看」"}</button>
             </div>
             <div className="examples" aria-label="示例">
               {EXAMPLES.map((example) => (
@@ -325,7 +338,7 @@ export default function SearchExperience() {
               {historyItems.length > 0 ? (
                 <div className="return-list">
                   {historyItems.map((item) => (
-                    <button className="return-item return-button" key={`${item.query}-${item.at}`} type="button" disabled={loading} onClick={() => { setQuery(item.query); void runSearch(item.query, "history"); }}>
+                    <button className="return-item return-button" key={`${item.query}-${item.at}`} type="button" disabled={loading} onClick={() => void runSearch(item.query, "history")}>
                       <span>查</span>{item.query}
                     </button>
                   ))}
@@ -358,9 +371,14 @@ export default function SearchExperience() {
 
       <section aria-label="搜索结果" ref={resultsRef}>
         <div className="section-title"><div><h2>{searched ? "反查结果" : "先看一张知识卡片"}</h2><p>每条结果都保留原句、出处、解释和原文，方便核对和学习。</p></div></div>
-        {searched && !loading && results.length === 0 ? (
-          <div className="empty-state">暂时没有特别贴切的结果。可以把现代话写得更具体，比如“我失恋了很难过”“考试稳了”“想远离内卷”。</div>
-        ) : (
+        {searched && !loading && !error && results.length === 0 ? (
+          <div className="empty-state" role="status">
+            <p>{emptyHint}</p>
+            <div className="examples">{suggestions.map(item =>
+              <button type="button" className="example-chip" key={item} onClick={() => void runSearch(item, "retry")}>{item}</button>
+            )}</div>
+          </div>
+        ) : loading || error ? null : (
           <div className="results">{visibleResults.slice(0, 6).map((result) => <QuoteCard key={result.id} result={result} query={visibleQuery} />)}</div>
         )}
       </section>

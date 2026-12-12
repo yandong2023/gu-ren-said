@@ -109,7 +109,7 @@ export default async function QueryPage({ params }: PageProps) {
             <section aria-label="还能怎么说">
               <div className="section-title"><div><h2>还能怎么说</h2><p>不同句子适合不同语气和场景。</p></div></div>
               <div className="results">
-                {payload.results.slice(1).map((result) => <QuoteCard key={result.id} result={result} query={query} compact />)}
+                {payload.results.slice(1).map((result) => <QuoteCard key={result.id} result={result} query={query} />)}
               </div>
             </section>
           ) : null}

@@ -1,3 +1,4 @@
+import { getRelatedQueries } from "@/lib/related-queries";
 import { NextRequest, NextResponse } from "next/server";
 import { recordSearchQuality } from "@/lib/quality.server";
 import { checkRateLimit } from "@/lib/request-guard.server";
@@ -82,6 +83,8 @@ export async function POST(request: NextRequest) {
 
     return jsonResponse({
       query: payload.query,
+      message: payload.message,
+      suggestions: payload.results.length ? [] : getRelatedQueries(query, [], 3).map(item => item.query),
       href: queryHref(query),
       durationMs,
       expanded: payload.expanded,

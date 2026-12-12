@@ -261,7 +261,7 @@
 .heroAside::before {
   content: "";
   position: absolute;
-  inset: 14% -10% -8% 10%;
+  inset: 14% 0 -8% 10%;
   border-radius: 50%;
   background: rgba(54, 95, 84, 0.08);
   filter: blur(6px);

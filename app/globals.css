@@ -303,3 +303,6 @@ textarea::placeholder { color: rgba(123, 97, 77, 0.72); }
   .quote-line { margin-top: 28px; font-size: 29px; }
   .persona-line { font-size: 18px; }
 }
+
+.share-preview .secondary-btn { width: 100%; margin-top: 12px; }
+.search-actions .primary-btn { white-space: nowrap; }
