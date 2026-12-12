@@ -53,8 +53,33 @@ function saveFavorites(items: FavoriteItem[]) {
   window.dispatchEvent(new Event("grs:favorites-updated"));
 }
 
+function LetterLink() {
+  const placement = "quote_copy";
+  const destination = "pageforus";
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!ref.current || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        trackEvent('product_referral_view', { placement, destination });
+      }
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [placement, destination]);
+  return <p className="share-notice">想把这句诗送给对方？{' '}
+    <a ref={ref} href="https://pageforus.com/digital-love-letter?utm_source=gurensaid&utm_medium=referral&utm_campaign=poem_letter&utm_content=quote_copy"
+       target="_blank" rel="noopener noreferrer" style={{textDecoration:'underline'}}
+       onClick={() => trackEvent('product_referral_click', { placement, destination })}>
+      在 Page for Us 写封情书（英文界面）↗
+    </a>，打开编辑器后粘贴诗句。
+  </p>;
+}
+
 export default function QuoteCard({ result, query, compact = false }: Props) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const [letterQuote, setLetterQuote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -122,6 +147,7 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
     const ok = await copyToClipboard(text);
     setCopied(ok);
     setNotice(ok ? successText : "当前浏览器不允许自动复制，可以手动长按卡片保存或复制页面文字。");
+    if (ok && copyType !== "explanation") setLetterQuote(result.quote);
     if (ok) trackEvent("result_copy", { ...analyticsContext, copy_type: copyType });
     window.setTimeout(() => setCopied(false), 1500);
     return ok;
@@ -132,6 +158,7 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
     setCopied(ok);
     if (showNotice) {
       setNotice(ok ? "分享文案已复制，可以直接粘贴到微信、朋友圈或小红书。" : "当前浏览器不允许自动复制，可以手动长按卡片保存或复制页面文字。");
+      if (ok) setLetterQuote(result.quote);
       if (ok) trackEvent("share_text_copy", analyticsContext);
     }
     window.setTimeout(() => setCopied(false), 1500);
@@ -327,6 +354,7 @@ export default function QuoteCard({ result, query, compact = false }: Props) {
             <button type="button" onClick={() => copyFormatted(explainText, "解释已复制。", "explanation")}>复制解释</button>
           </div>
 
+          {letterQuote === result.quote && /^(你真好看|我爱你|我想你了|我喜欢你|想你|我好想你|表白|思念)$/.test(modernText.trim()) && <LetterLink />}
           <div className="feedback-row" aria-label="结果反馈">
             <span>结果反馈：</span>
             <button type="button" disabled={feedbacking} onClick={() => sendFeedback("not_accurate")}>不够贴切</button>
